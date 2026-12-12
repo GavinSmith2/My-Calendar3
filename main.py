@@ -418,4 +418,3 @@ start_server(
     State([], "Welcome to your calendar!", [], ""),
     site_title="My Calendar"
 )
-
