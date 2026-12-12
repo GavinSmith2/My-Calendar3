@@ -1,6 +1,7 @@
 from drafter import *
 from dataclasses import dataclass
 from datetime import datetime
+import calendar
 
 
 # The Event dataclass stores the information for one calendar event.
@@ -36,6 +37,9 @@ def index(state: State) -> Page:
         Button("Search for an Event", "search_page"),
         Button("Delete an Event", "delete_page"),
         Button("View Search History", "history_page"),
+
+        # NEW: Button to access the monthly grid calendar.
+        Button("View Monthly Calendar", "month_page"),
 
         HorizontalRule(),
         "Total Events: " + str(len(state.events)),
@@ -296,10 +300,122 @@ def history_page(state: State) -> Page:
     return Page(state, contents)
 
 
+# ============================================================
+# NEW MONTHLY CALENDAR FEATURE
+# ============================================================
+
+
+# This page asks the user which month and year they want to view.
+@route
+def month_page(state: State) -> Page:
+    return Page(state, [
+        Header("View Monthly Calendar"),
+
+        "Enter the month and year you want to view (MM-YYYY):",
+        TextBox("month_year"),
+
+        Button("View Calendar", "view_month"),
+        Button("Return Home", "index")
+    ])
+
+
+# This route creates and displays the monthly calendar grid.
+@route
+def view_month(state: State, month_year: str) -> Page:
+
+    # Check whether the user entered a valid month and year.
+    try:
+        selected_month = datetime.strptime(month_year, "%m-%Y")
+
+        # Make sure the user entered MM-YYYY.
+        if len(month_year) != 7 or month_year[2] != "-":
+            raise ValueError
+
+    except ValueError:
+        state.message = "Please enter a valid month using MM-YYYY."
+        return month_page(state)
+
+    # Extract the month and year from the user's input.
+    month = selected_month.month
+    year = selected_month.year
+
+    # Get the name of the month for the calendar heading.
+    month_name = selected_month.strftime("%B %Y")
+
+    # Create the calendar object for the selected month.
+    month_calendar = calendar.monthcalendar(year, month)
+
+    # These are the seven columns of the calendar.
+    calendar_rows = []
+
+    # Visit each week in the selected month.
+    for week in month_calendar:
+
+        week_row = []
+
+        # Visit each day of the week.
+        for day in week:
+
+            # A zero represents a day outside the selected month.
+            if day == 0:
+                week_row.append("")
+
+            else:
+                # Start the calendar square with the day number.
+                day_text = str(day)
+
+                # Check whether any events occur on this date.
+                for event in state.events:
+
+                    event_date = datetime.strptime(
+                        event.date, "%m-%d-%Y"
+                    )
+
+                    if (event_date.day == day and
+                            event_date.month == month and
+                            event_date.year == year):
+
+                        # Add the event title to the calendar square.
+                        day_text = day_text + " - " + event.title
+
+                week_row.append(day_text)
+
+        # Add the completed week to the calendar.
+        calendar_rows.append(week_row)
+
+    # Display the calendar as a seven-column table.
+    contents = [
+        Header(month_name),
+        HorizontalRule(),
+        Table(
+            calendar_rows,
+            ["Sunday", "Monday", "Tuesday", "Wednesday",
+             "Thursday", "Friday", "Saturday"]
+        ),
+        HorizontalRule()
+    ]
+
+    # Display a message if the month has no scheduled events.
+    has_events = False
+
+    for event in state.events:
+        event_date = datetime.strptime(event.date, "%m-%d-%Y")
+
+        if event_date.month == month and event_date.year == year:
+            has_events = True
+
+    if has_events == False:
+        contents.append("There are no events scheduled for this month.")
+
+    contents.append(Button("Choose Another Month", "month_page"))
+    contents.append(Button("Return Home", "index"))
+
+    return Page(state, contents)
+
+
 # Start the website with an empty calendar and empty search history.
 start_server(
     State([], "Welcome to your calendar!", [], ""),
     site_title="My Calendar"
 )
-
 
