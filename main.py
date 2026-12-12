@@ -49,7 +49,7 @@ def add_page(state: State) -> Page:
     return Page(state, [
         Header("Add a Event"),
 
-        "Enter the date (YYYY-MM-DD):",
+        "Enter the date (MM-DD-YYYY):",
         TextBox("event_date"),
 
         "Enter the title of that event:",
@@ -73,9 +73,9 @@ def add_event(state: State, event_date: str,
     # If strptime cannot read the date, Python raises a ValueError.
     # Catching it lets the website show a message instead of stopping.
     try:
-        datetime.strptime(event_date, "%Y-%m-%d")
+        datetime.strptime(event_date, "%m-%d-%Y")
     except ValueError:
-        state.message = "Please enter a valid date using YYYY-MM-DD."
+        state.message = "Please enter a valid date using MM-DD-YYYY."
         return add_page(state)
 
     if event_title.strip() == "":
@@ -137,7 +137,7 @@ def view_all(state: State) -> Page:
 def day_page(state: State) -> Page:
     return Page(state, [
         Header("View Events by Date"),
-        "Enter the day you want to view (YYYY-MM-DD):",
+        "Enter the day you want to view (MM-DD-YYYY):",
         TextBox("selected_date"),
         Button("Find Events", "view_day"),
         Button("Return Home", "index")
@@ -153,9 +153,9 @@ def view_day(state: State, selected_date: str) -> Page:
 
     # Check the date format before searching the event list.
     try:
-        datetime.strptime(selected_date, "%Y-%m-%d")
+        datetime.strptime(selected_date, "%m-%d-%Y")
     except ValueError:
-        state.message = "Please enter a valid date using YYYY-MM-DD."
+        state.message = "Please enter a valid date using MM-DD-YYYY."
         return day_page(state)
 
     contents = [
@@ -242,7 +242,7 @@ def delete_page(state: State) -> Page:
         contents.append("Enter the exact event title:")
         contents.append(TextBox("delete_title"))
 
-        contents.append("Enter the event date (YYYY-MM-DD):")
+        contents.append("Enter the event date (MM-DD-YYYY):")
         contents.append(TextBox("delete_date"))
 
         contents.append(Button("Delete Event", "delete_event"))
