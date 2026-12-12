@@ -1,0 +1,401 @@
+Hello ChatGPT, I have a request: I have code of a calendar I made but it lacks any physical viewing method. This is my code, take a look: from drafter import *
+from dataclasses import dataclass
+from datetime import datetime
+
+
+# The Event dataclass stores the information for one calendar event.
+@dataclass
+class Event:
+    date: str
+    title: str
+    description: str
+
+
+# The State dataclass stores information that the whole website needs.
+@dataclass
+class State:
+    events: list
+    message: str
+    search_history: list
+    selected_date: str
+
+
+# This is the homepage and the main menu for the calendar.
+@route
+def index(state: State) -> Page:
+    return Page(state, [
+        Header("Calendar"),
+        "This is your personal calendar! Keep track of assignments, meetings, and other events.",
+        HorizontalRule(),
+
+        Header("Calendar Menu", 2),
+
+        Button("Add an Event", "add_page"),
+        Button("View All Events", "view_all"),
+        Button("View Events on a Specific Day", "day_page"),
+        Button("Search for an Event", "search_page"),
+        Button("Delete an Event", "delete_page"),
+        Button("View Search History", "history_page"),
+
+        HorizontalRule(),
+        "Total Events: " + str(len(state.events)),
+        state.message
+    ])
+
+
+# This page asks the user for the information needed to add an event.
+@route
+def add_page(state: State) -> Page:
+    return Page(state, [
+        Header("Add a Event"),
+
+        "Enter the date (MM-DD-YYYY):",
+        TextBox("event_date"),
+
+        "Enter the title of that event:",
+        TextBox("event_title"),
+
+        "Enter the description:",
+        TextArea("event_description"),
+
+        Button("Add Event", "add_event"),
+        Button("Return Home", "index")
+    ])
+
+
+# This route checks the information and adds the event to the calendar.
+@route
+def add_event(state: State, event_date: str,
+              event_title: str,
+              event_description: str) -> Page:
+
+    # try/except checks whether the date follows the required format.
+    # If strptime cannot read the date, Python raises a ValueError.
+    # Catching it lets the website show a message instead of stopping.
+    try:
+        datetime.strptime(event_date, "%m-%d-%Y")
+    except ValueError:
+        state.message = "Please enter a valid date using MM-DD-YYYY."
+        return add_page(state)
+
+    if event_title.strip() == "":
+        state.message = "Please enter an event title."
+        return add_page(state)
+
+    new_event = Event(
+        event_date,
+        event_title,
+        event_description
+    )
+
+    # This while loop checks whether an event with the same date and
+    # title is already in the list. If it is, the old event is updated.
+    found = False
+    i = 0
+
+    while i < len(state.events):
+        if (state.events[i].date == event_date and
+                state.events[i].title.lower() == event_title.lower()):
+            state.events[i] = new_event
+            found = True
+
+        i = i + 1
+
+    # If the event was not already in the calendar, add it to the list.
+    if found == False:
+        state.events.append(new_event)
+
+    state.message = "Event added successfully!"
+    return index(state)
+
+
+# This page displays every event currently stored in the calendar.
+@route
+def view_all(state: State) -> Page:
+    contents = [
+        Header("All Calendar Events")
+    ]
+
+    if len(state.events) == 0:
+        contents.append("There are no events yet. You should add one!")
+    else:
+        # This loop visits each Event instance and displays its details.
+        for event in state.events:
+            contents.append(HorizontalRule())
+            contents.append("Date: " + event.date)
+            contents.append("Title: " + event.title)
+            contents.append("Description: " + event.description)
+
+    contents.append(HorizontalRule())
+    contents.append(Button("Return Home", "index"))
+
+    return Page(state, contents)
+
+
+# This page asks which date the user wants to look up.
+@route
+def day_page(state: State) -> Page:
+    return Page(state, [
+        Header("View Events by Date"),
+        "Enter the day you want to view (MM-DD-YYYY):",
+        TextBox("selected_date"),
+        Button("Find Events", "view_day"),
+        Button("Return Home", "index")
+    ])
+
+
+# This route displays the events scheduled for the selected date.
+@route
+def view_day(state: State, selected_date: str) -> Page:
+
+    # Save the date in State so the website remembers the last date viewed.
+    state.selected_date = selected_date
+
+    # Check the date format before searching the event list.
+    try:
+        datetime.strptime(selected_date, "%m-%d-%Y")
+    except ValueError:
+        state.message = "Please enter a valid date using MM-DD-YYYY."
+        return day_page(state)
+
+    contents = [
+        Header("Events for " + selected_date)
+    ]
+
+    found = False
+
+    for event in state.events:
+        if event.date == selected_date:
+            contents.append(HorizontalRule())
+            contents.append("Title: " + event.title)
+            contents.append("Description: " + event.description)
+            found = True
+
+    if found == False:
+        contents.append("No events found for this day.")
+
+    state.message = "Last date viewed: " + state.selected_date
+    contents.append(Button("Return Home", "index"))
+
+    return Page(state, contents)
+
+
+# This page asks the user for a word or phrase to search for in event titles.
+@route
+def search_page(state: State) -> Page:
+    return Page(state, [
+        Header("Search Events"),
+        "Enter a word or phrase from an event title:",
+        TextBox("search_text"),
+        Button("Search", "search_event"),
+        Button("Return Home", "index")
+    ])
+
+
+# This route searches event titles and saves the search in search history.
+@route
+def search_event(state: State, search_text: str) -> Page:
+
+    contents = [
+        Header("Search Results")
+    ]
+
+    if search_text.strip() == "":
+        state.message = "Please enter a word or phrase to search for."
+        contents.append(state.message)
+        contents.append(Button("Return Home", "index"))
+        return Page(state, contents)
+
+    # Store each search so the user can review previous searches later.
+    state.search_history.append(search_text)
+
+    found = False
+
+    for event in state.events:
+        if search_text.lower() in event.title.lower():
+            contents.append(HorizontalRule())
+            contents.append("Title: " + event.title)
+            contents.append("Date: " + event.date)
+            contents.append("Description: " + event.description)
+            found = True
+
+    if found == False:
+        contents.append("No matching events were found.")
+        state.message = "No matching events were found."
+    else:
+        state.message = "Search completed successfully!"
+
+    contents.append(Button("Return Home", "index"))
+    return Page(state, contents)
+
+
+# This page lets the user enter the title and date of an event to delete.
+@route
+def delete_page(state: State) -> Page:
+    contents = [
+        Header("Delete an Event")
+    ]
+
+    if len(state.events) == 0:
+        contents.append("There are no events to delete.")
+    else:
+        contents.append("Enter the exact event title:")
+        contents.append(TextBox("delete_title"))
+
+        contents.append("Enter the event date (MM-DD-YYYY):")
+        contents.append(TextBox("delete_date"))
+
+        contents.append(Button("Delete Event", "delete_event"))
+
+    contents.append(Button("Return Home", "index"))
+    return Page(state, contents)
+
+
+# This route finds the matching event and removes it from the list.
+@route
+def delete_event(state: State, delete_title: str,
+                 delete_date: str) -> Page:
+
+    found = False
+    i = 0
+
+    # Search through the list by index so the matching event can be removed.
+    while i < len(state.events):
+        if (state.events[i].title.lower() == delete_title.lower() and
+                state.events[i].date == delete_date):
+            state.events.pop(i)
+            found = True
+            break
+
+        i = i + 1
+
+    if found == True:
+        state.message = "Event deleted successfully!"
+    else:
+        state.message = "Event could not be found."
+
+    return index(state)
+
+
+# This page displays the searches the user has made during this session.
+@route
+def history_page(state: State) -> Page:
+    contents = [
+        Header("Previous Searches")
+    ]
+
+    if len(state.search_history) == 0:
+        contents.append("You have not searched for anything yet.")
+    else:
+        # Display each saved search from the search_history list.
+        for search in state.search_history:
+            contents.append(search)
+            contents.append(HorizontalRule())
+
+    contents.append(Button("Return Home", "index"))
+    return Page(state, contents)
+
+
+# Start the website with an empty calendar and empty search history.
+start_server(
+    State([], "Welcome to your calendar!", [], ""),
+    site_title="My Calendar"
+)
+I've looked through your code, and I think I understand what you're trying to accomplish. You've already built a fairly complete calendar application using Python and the drafter library.
+You currently have the backend functionality and navigation, including:
+Adding events.
+Viewing all events.
+Viewing events by date.
+Searching event titles.
+Deleting events.
+Tracking search history.
+Preventing duplicate events with the same date and title.
+However, I see what you mean by lacking a physical viewing method.
+What your calendar currently looks like
+Your application is primarily text-based. For example, view_all() displays events as a sequence of text elements:
+contents.append("Date: " + event.date)
+contents.append("Title: " + event.title)
+contents.append("Description: " + event.description)
+What you don't have yet is a visual calendar interface.
+What I would recommend building
+I'd suggest turning your application into a traditional monthly calendar.
+My Calendar
+Visual concept
+December 2026
+Sun
+Mon
+Tue
+Wed
+Thu
+Fri
+Sat
+29
+1
+2
+3
+4
+Meeting
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+Assignment
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+1
+2
+3
+4
+Illustrative calendar layout, not connected to your Python application.
+I would aim for these features:
+Monthly view: A 7-column calendar with Sunday through Saturday.
+Event indicators: Events appear inside their respective dates.
+Date selection: Clicking a date displays all events scheduled for that day.
+Month navigation: Previous and next buttons.
+Add event: Keep your existing event-creation functionality.
+Event details: Clicking an event displays its description.
+One important question before we start
+How do you want to implement the visual calendar?
+A. Keep your existing Python/Drafter code. We modify your existing routes and use Drafter's available visual components to create a calendar interface.
+B. Build a proper HTML/CSS calendar. Keep Python responsible for storing and processing events, but create a much more polished frontend with HTML, CSS, and JavaScript.
+C. Convert the entire application into a standalone website. Build a complete calendar website with a modern interface, persistent event storage, and interactive calendar navigation.
+My recommendation is B. It gives you considerably more freedom with the visual design without throwing away the Python work you've already completed.
+I also want to preserve your existing Event and State dataclasses and as much of your existing logic as possible. There's no reason to start from scratch.
+I want you to update the code to include a button (through drafter) that asks you which month to view the grid calendar and then the user types in  (mm-yyyy) and the calendar will show them the month. Send me a new copy of my original code but do not CHANGE anything just add, no removing
+Worked for 7s
+Absolutely. I'll preserve your original code, including all existing functions, comments, routes, and functionality. I'll only add the monthly grid calendar feature.
+The new feature will work like this:
+A new View Monthly Calendar button appears on the homepage.
+Clicking it takes the user to a page asking for a month in MM-YYYY format.
+The user enters the month and clicks View Calendar.
+Drafter displays a seven-column calendar grid (Sunday–Saturday).
+Any dates containing events will display those event titles inside the appropriate calendar squares.
+I'll use Python's calendar module to calculate the correct number of days and weekday positions.
+The grid will use Drafter's built-in Table component, so we don't need HTML, CSS, JavaScript, or another library to display it.
+
+Drafter Documentation
++1
+Here is the complete updated program. I've left your original State dataclass unchanged, so no existing state variables or data structures need to be modified.
+Complete updated code
+
+(updated code here)
